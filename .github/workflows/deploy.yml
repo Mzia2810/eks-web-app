@@ -26,7 +26,7 @@ jobs:
       run: |
         echo "ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)" >> $GITHUB_ENV
 
-    # 🏷️ SET IMAGE TAG (GIT SHA - NO LATEST)
+    # 🏷️ SET IMAGE TAG (GIT SHA)
     - name: Set IMAGE TAG
       run: |
         echo "IMAGE_TAG=${GITHUB_SHA::7}" >> $GITHUB_ENV
@@ -35,23 +35,16 @@ jobs:
     - name: Login to ECR
       run: |
         aws ecr get-login-password --region ${{ secrets.AWS_REGION }} | \
-        docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com
+        docker login --username AWS --password-stdin \
+        $ACCOUNT_ID.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com
 
-    # 🏗️ BUILD IMAGE
+    # 🏗️ BUILD IMAGE (FIXED)
     - name: Build Docker image
+      working-directory: frontend
       run: |
-        docker buildx build --platform linux/amd64 -t ${{ secrets.ECR_REPO }}:$IMAGE_TAG .
-
-    # 🏷️ TAG IMAGE FOR ECR
-    - name: Tag image
-      run: |
-        docker tag ${{ secrets.ECR_REPO }}:$IMAGE_TAG \
-        $ACCOUNT_ID.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${{ secrets.ECR_REPO }}:$IMAGE_TAG
-
-    # 📤 PUSH IMAGE
-    - name: Push image
-      run: |
-        docker push $ACCOUNT_ID.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${{ secrets.ECR_REPO }}:$IMAGE_TAG
+        docker buildx build --platform linux/amd64 \
+        -t $ACCOUNT_ID.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com/${{ secrets.ECR_REPO }}:$IMAGE_TAG \
+        --push .
 
     # ⚙️ UPDATE KUBECONFIG
     - name: Update kubeconfig
